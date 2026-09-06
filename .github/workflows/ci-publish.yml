@@ -21,9 +21,6 @@ permissions:
   contents: read
   packages: read
 
-env:
-  IMAGE_NAME: docker.io/bitshock/switchgear
-
 jobs:
   preflight:
     name: Preflight
@@ -37,7 +34,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       dry_run: ${{ steps.version.outputs.dry_run }}
-      have_docker: ${{ steps.creds.outputs.have_docker }}
+      have_registry: ${{ steps.creds.outputs.have_registry }}
       have_crates: ${{ steps.creds.outputs.have_crates }}
 
     steps:
@@ -67,15 +64,23 @@ jobs:
       - name: Detect credentials
         id: creds
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
+          DOCKER_REGISTRY_USERNAME: ${{ vars.DOCKER_REGISTRY_USERNAME }}
+          DOCKER_REGISTRY_TOKEN: ${{ secrets.DOCKER_REGISTRY_TOKEN }}
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -n "${DOCKERHUB_TOKEN:-}" ] && [ -n "${DOCKERHUB_USERNAME:-}" ]; then
-            echo "have_docker=true" >> "$GITHUB_OUTPUT"
+          if [ -n "${DOCKER_REGISTRY:-}" ] \
+            && [ -n "${DOCKER_REGISTRY_USERNAME:-}" ] \
+            && [ -n "${DOCKER_REGISTRY_TOKEN:-}" ]; then
+            echo "have_registry=true" >> "$GITHUB_OUTPUT"
           else
-            echo "have_docker=false" >> "$GITHUB_OUTPUT"
+            if [ -n "${DOCKER_REGISTRY:-}" ] \
+              || [ -n "${DOCKER_REGISTRY_USERNAME:-}" ] \
+              || [ -n "${DOCKER_REGISTRY_TOKEN:-}" ]; then
+              echo "::warning::vars DOCKER_REGISTRY and DOCKER_REGISTRY_USERNAME and secret DOCKER_REGISTRY_TOKEN must all be set to publish to an external registry"
+            fi
+            echo "have_registry=false" >> "$GITHUB_OUTPUT"
           fi
           if [ -n "${CARGO_REGISTRY_TOKEN:-}" ]; then
             echo "have_crates=true" >> "$GITHUB_OUTPUT"
@@ -100,7 +105,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           DRY_RUN: ${{ steps.version.outputs.dry_run }}
-          HAVE_DOCKER: ${{ steps.creds.outputs.have_docker }}
+          HAVE_REGISTRY: ${{ steps.creds.outputs.have_registry }}
           HAVE_CRATES: ${{ steps.creds.outputs.have_crates }}
           SHA: ${{ inputs.sha }}
         run: |
@@ -112,7 +117,7 @@ jobs:
             echo "|---|---|"
             echo "| sha | \`$SHA\` |"
             echo "| dry run | \`$DRY_RUN\` |"
-            echo "| docker credentials | \`$HAVE_DOCKER\` |"
+            echo "| external registry credentials | \`$HAVE_REGISTRY\` |"
             echo "| crates.io credentials | \`$HAVE_CRATES\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -155,26 +160,41 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Log in to Docker Hub
-        if: needs.preflight.outputs.have_docker == 'true' && needs.preflight.outputs.dry_run == 'false'
+      - name: Log in to external container registry
+        if: needs.preflight.outputs.have_registry == 'true' && needs.preflight.outputs.dry_run == 'false'
         uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ${{ vars.DOCKER_REGISTRY }}
+          username: ${{ vars.DOCKER_REGISTRY_USERNAME }}
+          password: ${{ secrets.DOCKER_REGISTRY_TOKEN }}
 
       - name: Resolve image name
         id: image
         env:
-          HAVE_DOCKER: ${{ needs.preflight.outputs.have_docker }}
+          HAVE_REGISTRY: ${{ needs.preflight.outputs.have_registry }}
+          DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
+          DOCKER_IMAGE: ${{ vars.DOCKER_IMAGE }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if [ "$HAVE_DOCKER" = "true" ]; then
-            echo "name=${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+          if [ "$HAVE_REGISTRY" = "true" ]; then
+            # host only: tolerate a scheme or a trailing slash on the var
+            REGISTRY=${DOCKER_REGISTRY#*://}
+            REGISTRY=${REGISTRY%/}
+            # repository path within the registry; defaults to this repository
+            REPO=${DOCKER_IMAGE:-$GH_REPO}
+            REPO=${REPO#/}
+            case "$REPO" in
+              "$REGISTRY"/*) NAME=$REPO ;;
+              *) NAME=$REGISTRY/$REPO ;;
+            esac
           else
-            echo "::notice::Docker Hub credentials not set, targeting GHCR"
-            echo "name=ghcr.io/${GH_REPO,,}/switchgear" >> "$GITHUB_OUTPUT"
+            echo "::notice::External registry not configured, targeting GHCR"
+            NAME=ghcr.io/${GH_REPO}/switchgear
           fi
+          NAME=${NAME,,}
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "publishing to ${NAME}"
 
       - name: Generate image tags and labels
         id: meta
