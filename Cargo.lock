@@ -5206,6 +5206,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "switchgear-perf"
+version = "0.1.29"
+
+[[package]]
 name = "switchgear-pingora"
 version = "0.1.29"
 dependencies = [

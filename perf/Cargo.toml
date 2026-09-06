@@ -1,0 +1,12 @@
+[package]
+name = "switchgear-perf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors = ["Bitshock <info@bitshock.com>"]
+description = "Core performance measurement harness for Switchgear"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+

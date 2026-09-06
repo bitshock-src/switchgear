@@ -2,6 +2,11 @@ name: Rust Tests
 
 on:
   workflow_call:
+    inputs:
+      sha:
+        description: 'Commit to test'
+        required: true
+        type: string
 
 env:
   CARGO_TERM_COLOR: always
@@ -25,6 +30,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
 
       - name: Check formatting
         run: cargo fmt -- --check
@@ -40,6 +47,16 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+
+      - name: Check build image toolchain pin
+        run: |
+          set -euo pipefail
+          WANT=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          HAVE=$(sed -n 's/^ARG RUST_VERSION=\(.*\)/\1/p' build.Dockerfile)
+          if [ "$WANT" != "$HAVE" ]; then
+            echo "::error::build.Dockerfile RUST_VERSION=$HAVE, rust-toolchain.toml channel=$WANT"
+            exit 1
+          fi
 
       - name: Run clippy for panics
         run: cargo clippy -- -D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic

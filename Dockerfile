@@ -1,7 +1,13 @@
 ARG BUILDPLATFORM
 ARG WEBPKI_ROOTS=false
+ARG BUILD_IMAGE_AMD64
+ARG BUILD_IMAGE_ARM64
 
-FROM --platform=$BUILDPLATFORM bitshock/linux-musl-rust:1.97.1 AS builder
+FROM --platform=$BUILDPLATFORM ${BUILD_IMAGE_AMD64} AS builder-amd64
+FROM --platform=$BUILDPLATFORM ${BUILD_IMAGE_ARM64} AS builder-arm64
+
+ARG TARGETARCH
+FROM builder-${TARGETARCH} AS builder
 
 WORKDIR /app
 COPY Cargo.toml ./
@@ -41,19 +47,14 @@ RUN sed '/^\[dependencies\]/q' ./testing/Cargo-src.toml > ./testing/Cargo.toml
 
 RUN mkdir -p ./testing/src && touch ./testing/src/lib.rs
 
-ARG TARGETPLATFORM
+COPY perf/Cargo.toml ./perf/Cargo-src.toml
 
-RUN case ${TARGETPLATFORM} in \
-         "linux/amd64") echo "RUST_TARGET=x86_64-unknown-linux-musl" > /app/build.env ;; \
-         "linux/arm64") echo "RUST_TARGET=aarch64-unknown-linux-musl" > /app/build.env ;; \
-         *) echo "Unsupported platform: ${TARGETPLATFORM}" && exit 1 ;; \
-    esac
+RUN sed '/^\[dependencies\]/q' ./perf/Cargo-src.toml > ./perf/Cargo.toml
 
-RUN . /app/build.env && \
-    cargo build --release \
-    --config /opt/rust/linux-musl-rust.toml \
-    --target ${RUST_TARGET} && \
-    cp /app/target/${RUST_TARGET}/release/swgr /app/swgr
+RUN mkdir -p ./perf/src && touch ./perf/src/lib.rs
+
+RUN cargo build --release && \
+    cp /app/target/${RUST_MUSL_CROSS_TARGET}/release/swgr /app/swgr
 
 FROM scratch AS webpki-roots-true
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
@@ -66,4 +67,3 @@ COPY server/config/persistence.yaml /etc/swgr/config.yaml
 ENV RUST_LOG=info
 CMD ["service", "--config", "/etc/swgr/config.yaml"]
 ENTRYPOINT ["/usr/sbin/swgr"]
-
