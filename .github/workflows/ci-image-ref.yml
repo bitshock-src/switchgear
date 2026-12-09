@@ -1,0 +1,67 @@
+name: CI Image Ref
+
+# Resolves the CI container image to ghcr.io/<owner>/<repo>/<name:tag from ci/image>.
+# A job's `container:` can neither read files nor lowercase github.repository,
+# so callers run this first and use `needs.<job>.outputs.image`.
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: 'Commit to read ci/image from (default: the triggering ref)'
+        required: false
+        default: ''
+        type: string
+    outputs:
+      image:
+        description: 'Full image reference, ghcr.io/<owner>/<repo>/<name>:<tag>'
+        value: ${{ jobs.resolve.outputs.image }}
+      name:
+        description: 'Image reference without the tag'
+        value: ${{ jobs.resolve.outputs.name }}
+      tag:
+        description: 'Image tag'
+        value: ${{ jobs.resolve.outputs.tag }}
+
+jobs:
+  resolve:
+    name: Resolve CI Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.resolve.outputs.image }}
+      name: ${{ steps.resolve.outputs.name }}
+      tag: ${{ steps.resolve.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          sparse-checkout: ci/image
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve image
+        id: resolve
+        run: |
+          set -euo pipefail
+          # one name:tag line, comments and whitespace stripped
+          REF=$(sed -e 's/#.*//' -e 's/[[:space:]]//g' ci/image | grep -v '^$' || true)
+          REF_RE='^[a-z0-9._-]+(/[a-z0-9._-]+)*:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'
+          if ! [[ "$REF" =~ $REF_RE ]]; then
+            echo "::error file=ci/image::want exactly one lowercase name:tag line, e.g. ci-rust:1.100.1, got: $(printf '%s' "${REF:-<none>}" | tr '\n' ' ')"
+            exit 1
+          fi
+          if [[ "$REF" == */* && "${REF%%/*}" == *.* ]]; then
+            echo "::error file=ci/image::'${REF}' looks like a full image reference; ci/image takes name:tag only, the image always lives under ghcr.io/<owner>/<repo>/"
+            exit 1
+          fi
+          REPO=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          NAME=ghcr.io/${REPO}/${REF%:*}
+          TAG=${REF##*:}
+          {
+            echo "image=${NAME}:${TAG}"
+            echo "name=${NAME}"
+            echo "tag=${TAG}"
+          } >> "$GITHUB_OUTPUT"
+          echo "CI image: ${NAME}:${TAG}"

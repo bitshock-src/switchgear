@@ -1,60 +1,33 @@
 name: CI Image
 
+# Builds ci/Dockerfile and pushes it as ghcr.io/<owner>/<repo>/<name:tag from ci/image>.
+# Manual only. To change the CI image: edit ci/Dockerfile, bump the tag in
+# ci/image, then run this workflow on that branch before pushing more commits.
+
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Docker image tag version (n.n.n)'
-        required: true
-        type: string
-  push:
-    tags:
-      - 'ci-v*.*.*'
-
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}/ci-rust
 
 jobs:
+  ci-image:
+    name: CI Image
+    uses: ./.github/workflows/ci-image-ref.yml
+
   build-and-push:
     name: Build and Push CI Image
+    needs: ci-image
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    outputs:
-      image-tag: ${{ steps.determine-tag.outputs.image-tag }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Calculate Dockerfile SHA256
-        id: dockerfile-sha
-        run: |
-          DOCKERFILE_SHA=$(git hash-object ci/Dockerfile)
-          echo "sha=${DOCKERFILE_SHA}" >> $GITHUB_OUTPUT
-          echo "Dockerfile SHA: ${DOCKERFILE_SHA}"
-
-      - name: Determine image tag
-        id: determine-tag
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            # Use version from workflow input
-            VERSION="${{ inputs.version }}"
-          else
-            # Extract version from tag ci-vn.n.n -> n.n.n
-            TAG_NAME="${{ github.ref_name }}"
-            VERSION=$(echo "$TAG_NAME" | sed 's/^ci-v//')
-          fi
-          IMAGE_TAG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${VERSION}"
-          echo "image-tag=${IMAGE_TAG}" >> $GITHUB_OUTPUT
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
-
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
@@ -62,9 +35,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ needs.ci-image.outputs.name }}
           tags: |
-            type=raw,value=${{ steps.determine-tag.outputs.version }}
+            type=raw,value=${{ needs.ci-image.outputs.tag }}
 
       - name: Docker build and push
         uses: docker/build-push-action@v5

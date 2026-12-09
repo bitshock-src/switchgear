@@ -210,7 +210,10 @@ services:
       start_period: 10s
 
   jaeger:
-    image: jaegertracing/jaeger:latest
+    # Pinned: 2.20.0 is the last release serving the legacy /api/traces query
+    # API that server/tests/features/common/context/jaeger.rs uses; 2.21.0+
+    # 404 it (only /api/v3 remains). Migrate that client before bumping.
+    image: jaegertracing/jaeger:2.20.0
     container_name: jaeger
     hostname: "${JAEGER_HOSTNAME}"
     ports:
@@ -219,7 +222,7 @@ services:
       - services
     restart: unless-stopped
     healthcheck:
-      # `jaegertracing/jaeger:latest` (v2) is distroless — no curl/wget; the
+      # `jaegertracing/jaeger` (v2) is distroless — no curl/wget; the
       # busybox sidecar below performs the actual healthcheck via the shared
       # network namespace. Keep this stanza empty-disabled so docker-compose
       # treats jaeger as up as soon as the process boots.

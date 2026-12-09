@@ -26,7 +26,6 @@ client-ip = { version = "0.1", features = ["forwarded-header"] }
 hex = "0.4"
 http = "1"
 hyper-rustls = { version = "0.27", default-features = false, features = ["http2", "aws-lc-rs", "logging"] }
-jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
 moka = { version = "0.12", default-features = false, features = ["sync"] }
 prost = {  version = "0.14" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots-no-provider"] }
@@ -44,7 +43,6 @@ switchgear-error.workspace = true
 switchgear-metrics.workspace = true
 switchgear-migration.workspace = true
 switchgear-service-api.workspace = true
-tempfile = "3"
 tokio = { version = "1", features = ["full"] }
 tonic = {  version = "0.14", default-features = false, features = ["codegen", "transport", "tls-native-roots"] }
 tonic-prost = "0.14"
@@ -65,3 +63,4 @@ pkcs8 = { version = "0.10", features = ["pem"] }
 rand = "0.8"
 rustls = { version = "0.23", features = ["aws-lc-rs"] }
 switchgear-testing.workspace = true
+tempfile = "3"

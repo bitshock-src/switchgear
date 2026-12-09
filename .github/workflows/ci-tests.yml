@@ -23,3 +23,5 @@ jobs:
   tests:
     name: Rust Tests For Branch Push
     uses: ./.github/workflows/rust-tests-workflow.yml
+    with:
+      sha: ${{ github.sha }}
