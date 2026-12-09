@@ -16,11 +16,18 @@ env:
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
+  ci-image:
+    name: CI Image
+    uses: ./.github/workflows/ci-image-ref.yml
+    with:
+      sha: ${{ inputs.sha }}
+
   tests:
     name: Format, Clippy, Tests
+    needs: ci-image
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/${{ github.repository }}/ci-rust:1.97.1
+      image: ${{ needs.ci-image.outputs.image }}
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
@@ -47,16 +54,6 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-
-      - name: Check build image toolchain pin
-        run: |
-          set -euo pipefail
-          WANT=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-          HAVE=$(sed -n 's/^ARG RUST_VERSION=\(.*\)/\1/p' build.Dockerfile)
-          if [ "$WANT" != "$HAVE" ]; then
-            echo "::error::build.Dockerfile RUST_VERSION=$HAVE, rust-toolchain.toml channel=$WANT"
-            exit 1
-          fi
 
       - name: Run clippy for panics
         run: cargo clippy -- -D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic

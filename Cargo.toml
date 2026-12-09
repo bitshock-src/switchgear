@@ -5,7 +5,6 @@ members = [
     "error",
     "metrics",
     "migration",
-    "perf",
     "pingora",
     "server",
     "service",
@@ -13,6 +12,8 @@ members = [
     "testing"
 ]
 
+# Required: the workspace root is now a package, so bare `cargo build`/`test`/`clippy`
+# would otherwise select only it. This restores full-workspace selection.
 default-members = [
     ".",
     "components",

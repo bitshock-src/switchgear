@@ -22,11 +22,18 @@ permissions:
   packages: read
 
 jobs:
+  ci-image:
+    name: CI Image
+    uses: ./.github/workflows/ci-image-ref.yml
+    with:
+      sha: ${{ inputs.sha }}
+
   preflight:
     name: Preflight
+    needs: ci-image
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/${{ github.repository }}/ci-rust:1.97.1
+      image: ${{ needs.ci-image.outputs.image }}
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
@@ -127,18 +134,9 @@ jobs:
     with:
       sha: ${{ inputs.sha }}
 
-  build-image:
-    name: Build Image
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/build-image.yml
-    with:
-      sha: ${{ inputs.sha }}
-
   docker:
     name: Docker Publish
-    needs: [ preflight, tests, build-image ]
+    needs: [ preflight, tests ]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -226,17 +224,14 @@ jobs:
           push: ${{ needs.preflight.outputs.dry_run == 'false' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            BUILD_IMAGE_AMD64=${{ needs.build-image.outputs.image-amd64 }}
-            BUILD_IMAGE_ARM64=${{ needs.build-image.outputs.image-arm64 }}
 
   cargo:
     name: Cargo Publish
-    needs: [ preflight, docker ]
+    needs: [ ci-image, preflight, docker ]
     runs-on: ubuntu-latest
     environment: publish
     container:
-      image: ghcr.io/${{ github.repository }}/ci-rust:1.97.1
+      image: ${{ needs.ci-image.outputs.image }}
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}

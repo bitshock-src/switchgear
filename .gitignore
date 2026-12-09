@@ -3,5 +3,3 @@
 **/target/
 **/.DS_Store
 testing.env
-perf/reports/
-perf/.run/

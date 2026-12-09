@@ -1,0 +1,9 @@
+# CI container image name:tag -- the single place it is pinned.
+#
+# Resolved by .github/workflows/ci-image-ref.yml to
+# ghcr.io/<owner>/<repo>/<name>:<tag> of the repository running the workflow;
+# CI jobs pull it and the manual "CI Image" workflow pushes it.
+#
+# To change the CI image: edit ci/Dockerfile, bump the tag below, run the
+# "CI Image" workflow on that branch, then push.
+ci-rust:1.97.1

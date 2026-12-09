@@ -22,11 +22,16 @@ permissions:
   packages: read
 
 jobs:
+  ci-image:
+    name: CI Image
+    uses: ./.github/workflows/ci-image-ref.yml
+
   release-branch:
     name: Create Release Branch
+    needs: ci-image
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/${{ github.repository }}/ci-rust:1.97.1
+      image: ${{ needs.ci-image.outputs.image }}
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
