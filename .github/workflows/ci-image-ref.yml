@@ -49,7 +49,7 @@ jobs:
           REF=$(sed -e 's/#.*//' -e 's/[[:space:]]//g' ci/image | grep -v '^$' || true)
           REF_RE='^[a-z0-9._-]+(/[a-z0-9._-]+)*:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'
           if ! [[ "$REF" =~ $REF_RE ]]; then
-            echo "::error file=ci/image::want exactly one lowercase name:tag line, e.g. ci-rust:1.97.1, got: $(printf '%s' "${REF:-<none>}" | tr '\n' ' ')"
+            echo "::error file=ci/image::want exactly one lowercase name:tag line, e.g. ci-rust:1.100.1, got: $(printf '%s' "${REF:-<none>}" | tr '\n' ' ')"
             exit 1
           fi
           if [[ "$REF" == */* && "${REF%%/*}" == *.* ]]; then

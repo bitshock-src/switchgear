@@ -6,4 +6,4 @@
 #
 # To change the CI image: edit ci/Dockerfile, bump the tag below, run the
 # "CI Image" workflow on that branch, then push.
-ci-rust:1.97.1
+ci-rust:1.100.1

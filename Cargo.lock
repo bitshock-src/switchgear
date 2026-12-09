@@ -5144,7 +5144,6 @@ dependencies = [
  "hex",
  "http",
  "hyper-rustls",
- "jsonwebtoken",
  "lightning-invoice",
  "moka",
  "opentelemetry",
@@ -5184,9 +5183,6 @@ dependencies = [
 [[package]]
 name = "switchgear-error"
 version = "0.1.29"
-dependencies = [
- "tracing",
-]
 
 [[package]]
 name = "switchgear-metrics"
@@ -5313,7 +5309,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
- "switchgear-components",
  "switchgear-error",
  "switchgear-service-api",
  "tokio",
@@ -5328,7 +5323,6 @@ name = "switchgear-service-api"
 version = "0.1.29"
 dependencies = [
  "async-trait",
- "axum",
  "base64 0.22.1",
  "bitcoin_hashes",
  "chrono",

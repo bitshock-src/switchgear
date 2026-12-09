@@ -12,6 +12,3 @@ license = "Apache-2.0"
 keywords = ["error", "tracing"]
 categories = ["rust-patterns"]
 publish = true
-
-[dependencies]
-tracing.workspace = true
